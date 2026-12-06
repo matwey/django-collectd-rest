@@ -43,3 +43,6 @@ class GraphGroupSerializer(serializers.ModelSerializer):
 	class Meta:
 		model = models.GraphGroup
 		fields = ('id', 'name', 'title', 'graphs')
+
+class UnauthenticatedGraphGroupSerializer(GraphGroupSerializer):
+	graphs = UnauthenticatedGraphSerializer(many=True, read_only=True)
