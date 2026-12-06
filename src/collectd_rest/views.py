@@ -13,6 +13,11 @@ class GraphGroupViewSet(viewsets.ModelViewSet):
 	serializer_class = serializers.GraphGroupSerializer
 	lookup_field = 'name'
 
+	def get_serializer_class(self):
+		if self.action in ("retrieve", "list") and isinstance(self.request.user, AnonymousUser):
+			return serializers.UnauthenticatedGraphGroupSerializer
+		return super(GraphGroupViewSet, self).get_serializer_class()
+
 class GraphViewSet(viewsets.ModelViewSet):
 	queryset = models.Graph.objects.select_related('granularity')
 	serializer_class = serializers.GraphSerializer

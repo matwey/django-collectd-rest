@@ -1,8 +1,11 @@
+import pytest
+
 try:
 	from django.urls import reverse
 except ImportError:
 	from django.core.urlresolvers import reverse
 from django.test import TestCase
+from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.test import APIClient
 from collectd_rest.models import Graph, GraphGroup, GraphGranularity
@@ -38,3 +41,33 @@ class GraphGroupTest(TestCase):
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 		json = response.json()
 		self.assertEqual(len(json), 1)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('authenticated', [False, True])
+@pytest.mark.parametrize('detail', [False, True])
+def test_group_graph_command_visibility(authenticated, detail):
+	group = GraphGroup.objects.create(name="group1", title="Group 1")
+	granularity = GraphGranularity.objects.get(name='default')
+	graphs = [
+		Graph.objects.create(name="graph1", title="Graph 1", command="command1", group=group, granularity=granularity),
+		Graph.objects.create(name="graph2", title="Graph 2", command="command2", group=group, granularity=granularity),
+	]
+	client = APIClient()
+	if authenticated:
+		client.force_authenticate(user=User.objects.create(username='gendalf'))
+
+	url = reverse('graphgroup-detail', args=[group.name]) if detail else reverse('graphgroup-list')
+	response = client.get(url)
+	assert response.status_code == status.HTTP_200_OK
+	data = response.json() if detail else response.json()[0]
+	assert len(data['graphs']) == len(graphs)
+	for graph_data in data['graphs']:
+		graph = next(graph for graph in graphs if graph.id == graph_data['id'])
+		graph_response = client.get(reverse('graph-detail', args=[graph.id]))
+		assert graph_response.status_code == status.HTTP_200_OK
+		assert graph_data == graph_response.json()
+		if authenticated:
+			assert graph_data['command'] == graph.command
+		else:
+			assert 'command' not in graph_data
