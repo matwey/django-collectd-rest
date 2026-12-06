@@ -219,7 +219,13 @@ rrd_split(PyObject* self, PyObject* args) {
 		goto err_PyList_New;
 
 	for (i = 0, it = command_args; i < command_argc; ++i, ++it) {
-		PyList_SET_ITEM(ret, i, PyBytes_FromString(it));
+		PyObject* item = PyBytes_FromString(it);
+		if (item == NULL) {
+			Py_DECREF(ret);
+			ret = NULL;
+			goto err_PyList_New;
+		}
+		PyList_SET_ITEM(ret, i, item);
 		for(; *it != '\0'; ++it);
 	}
 
@@ -262,6 +268,14 @@ initrrd(void) {
 #endif // PY_MAJOR_VERSION >= 3
 
 	RRDError = PyErr_NewException("rrd.RRDError", NULL, NULL);
+	if (RRDError == NULL) {
+		Py_DECREF(m);
+#if PY_MAJOR_VERSION >= 3
+		return NULL;
+#else
+		return;
+#endif // PY_MAJOR_VERSION >= 3
+	}
 	Py_INCREF(RRDError);
 	PyModule_AddObject(m, "RRDError", RRDError);
 
