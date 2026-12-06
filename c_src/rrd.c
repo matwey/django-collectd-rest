@@ -53,7 +53,7 @@ static int rrd_parse_arguments(char* command) {
 	for (it = command, out = command, argc = 0; *it != '\0'; ++it) {
 		switch (state.s) {
 			case space:
-				if (!isspace(*it)) {
+				if (!isspace((unsigned char)*it)) {
 					argc++;
 					state.s = nospace;
 					state.s_nospace.escaped = isescape(*it);
@@ -79,7 +79,7 @@ static int rrd_parse_arguments(char* command) {
 					state.s_nospace.quoted_char = 0;
 				} else if (!state.s_nospace.quoted_char && isquote(*it)) {
 					state.s_nospace.quoted_char = *it;
-				} else if (!state.s_nospace.quoted_char && isspace(*it)) {
+				} else if (!state.s_nospace.quoted_char && isspace((unsigned char)*it)) {
 					state.s = space;
 					*(out++) = '\0';
 				} else {
@@ -125,7 +125,7 @@ rrd_render(PyObject* self, PyObject* args) {
 		goto err_strdup_format;
 	}
 	for (it = upper_format; *it != '\0'; ++it) {
-		*it = toupper(*it);
+		*it = toupper((unsigned char)*it);
 	}
 
 	command_args = strdup(command);
@@ -219,7 +219,13 @@ rrd_split(PyObject* self, PyObject* args) {
 		goto err_PyList_New;
 
 	for (i = 0, it = command_args; i < command_argc; ++i, ++it) {
-		PyList_SET_ITEM(ret, i, PyBytes_FromString(it));
+		PyObject* item = PyBytes_FromString(it);
+		if (item == NULL) {
+			Py_DECREF(ret);
+			ret = NULL;
+			goto err_PyList_New;
+		}
+		PyList_SET_ITEM(ret, i, item);
 		for(; *it != '\0'; ++it);
 	}
 
@@ -262,6 +268,14 @@ initrrd(void) {
 #endif // PY_MAJOR_VERSION >= 3
 
 	RRDError = PyErr_NewException("rrd.RRDError", NULL, NULL);
+	if (RRDError == NULL) {
+		Py_DECREF(m);
+#if PY_MAJOR_VERSION >= 3
+		return NULL;
+#else
+		return;
+#endif // PY_MAJOR_VERSION >= 3
+	}
 	Py_INCREF(RRDError);
 	PyModule_AddObject(m, "RRDError", RRDError);
 
